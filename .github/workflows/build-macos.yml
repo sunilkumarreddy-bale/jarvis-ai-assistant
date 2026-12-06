@@ -23,15 +23,25 @@ jobs:
         run: bash build_app.sh
       - name: Smoke test the built app
         run: |
-          ./dist/Jarvis.app/Contents/MacOS/Jarvis --no-window > url.txt 2> err.txt &
-          sleep 15
-          URL=$(head -1 url.txt)
+          ./dist/Jarvis.app/Contents/MacOS/Jarvis --no-window > out.txt 2> err.txt &
+          PID=$!
+          PORT=""
+          for i in $(seq 1 30); do
+            sleep 2
+            PORT=$(lsof -nP -a -p $PID -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR==2{n=split($9,a,":");print a[n]}')
+            [ -n "$PORT" ] && break
+            kill -0 $PID 2>/dev/null || break
+          done
+          echo "--- app stdout ---"; cat out.txt || true
+          echo "--- app stderr ---"; tail -40 err.txt || true
+          [ -n "$PORT" ] || { echo "App did not start a server"; exit 1; }
+          URL="http://127.0.0.1:$PORT/"
           echo "App served HUD at $URL"
           curl -sf "$URL" | grep -q jcmd
           curl -sf -X POST "${URL}api/cmd" -d '{"text":"what time is it"}'
           sleep 3
-          curl -sf "${URL}api/state" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['chat']); assert any(c['k']=='jarvis' for c in d['chat'])"
-          kill %1 || true
+          curl -sf "${URL}api/state" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['note'], d['chat']); assert any(c['k']=='jarvis' for c in d['chat'])"
+          kill $PID || true
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:

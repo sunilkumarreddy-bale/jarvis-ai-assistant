@@ -47,3 +47,21 @@ Jarvis has an **Automatic Cooldown & Local Fallback Engine**:
 ## 🌐 Holographic Iron Man HUD
 Double click `jarvis_workplace.html` in your browser to experience the glowing cyber reactor core, animated globe, live voice audio visualizer, and live market quotes.
 # jarvis-ai-assistant
+
+---
+
+## 🍎 macOS App (.dmg)
+
+Download **Jarvis-AI-Assistant.dmg** from the [Releases](../../releases) page.
+
+1. Open the DMG and drag **Jarvis.app** into **Applications**.
+2. First launch: right-click → **Open** → **Open** (the app is not signed by Apple).
+3. Jarvis opens in Terminal; the first launch installs its Python packages (1–2 min).
+4. Allow microphone access for Terminal.
+
+**Needs:** macOS 11+, Python 3 ([python.org](https://www.python.org/downloads/macos/)). For voice input: Homebrew + `brew install portaudio` (otherwise you can type commands).
+
+**Build it yourself on a Mac:** `./scripts/build_dmg.sh` → `dist/Jarvis-AI-Assistant.dmg`.
+GitHub Actions (`.github/workflows/build-macos.yml`) builds the DMG on every push to `main`, and pushing a tag like `v1.0.0` publishes it as a Release.
+
+_Based on [saipradeep77964/jarvis-ai-assistant](https://github.com/saipradeep77964/jarvis-ai-assistant)._

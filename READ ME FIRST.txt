@@ -1,0 +1,12 @@
+JARVIS AI ASSISTANT - macOS
+
+1. Drag "Jarvis.app" into the "Applications" folder.
+2. The app is not signed by Apple, so the first time:
+   right-click Jarvis.app > Open > Open.
+   (If macOS still blocks it: System Settings > Privacy & Security > "Open Anyway".)
+3. Jarvis opens in Terminal. First launch installs its Python packages (1-2 min).
+   Needs Python 3 (python.org) - and Homebrew + "brew install portaudio" for the microphone.
+4. Allow microphone access for Terminal when asked.
+
+Without a microphone setup, you can type commands instead.
+Groq API key (optional, free): https://console.groq.com/keys

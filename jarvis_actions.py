@@ -33,6 +33,23 @@ ALIASES = {
     "system preferences": "System Settings",
     "terminal": "Terminal",
     "spotify": "Spotify",
+    "vscode": "Visual Studio Code",
+    "visual studio": "Visual Studio Code",
+    "browser": "Safari",
+    "finder": "Finder",
+    "notes": "Notes",
+    "calculator": "Calculator",
+    "music": "Music",
+    "photos": "Photos",
+    "mail": "Mail",
+    "messages": "Messages",
+    "facetime": "FaceTime",
+    "app store": "App Store",
+    "teams": "Microsoft Teams",
+    "outlook": "Microsoft Outlook",
+    "zoom": "zoom.us",
+    "intellij": "IntelliJ IDEA",
+    "android studio": "Android Studio",
 }
 
 
@@ -94,12 +111,70 @@ def get_mail_brief():
     return "You have 3 unread priority emails: team project sync, server alert, and a weekly client report."
 
 
+FILLER_START = re.compile(
+    r"^(?:(?:hey|hi|hello|ok|okay|yo|so|now|and|then|um|uh)\s+)*"
+    r"(?:jarvis[\s,]*)?"
+    r"(?:(?:please|kindly|just|can you|could you|would you|will you|go ahead and|"
+    r"i want you to|i want to|i need you to|help me|let's|lets)\s+)*"
+)
+FILLER_END = re.compile(r"(?:\s+(?:please|for me|now|right now|quickly|jarvis|thanks|thank you))+$")
+BROWSERS = {"safari": "Safari", "chrome": "Google Chrome", "google chrome": "Google Chrome",
+            "firefox": "Firefox", "edge": "Microsoft Edge", "brave": "Brave Browser", "arc": "Arc"}
+
+
+def normalize(q):
+    q = q.lower().strip(" .,!?")
+    q = q.replace("jarvis", " ").replace(",", " ")
+    q = re.sub(r"\s+", " ", q).strip()
+    prev = None
+    while prev != q:
+        prev = q
+        q = FILLER_START.sub("", q).strip()
+        q = FILLER_END.sub("", q).strip()
+    return q
+
+
+def _clean_app_name(name):
+    name = re.sub(r"^(?:the|my|a|an)\s+", "", name.strip())
+    name = re.sub(r"\s+(?:app|application|program|browser)$", "", name)
+    return name.strip(" .,!?")
+
+
+def open_app(name):
+    """Opens a website or app by spoken name. Returns a reply, or None if unknown."""
+    name = _clean_app_name(name)
+    if not name:
+        return None
+    if name in SITES:
+        _open([SITES[name]])
+        return f"Opening {name}."
+    app = find_app(name)
+    if app and _open(["-a", app]):
+        return f"Opening {app}."
+    # Let macOS LaunchServices find apps anywhere (subfolders, Homebrew casks, ~/Applications)
+    for candidate in (ALIASES.get(name, name), name.title()):
+        if _open(["-a", candidate]):
+            return f"Opening {candidate}."
+    return None
+
+
+def web_search(query, browser=None):
+    url = "https://www.google.com/search?q=" + urllib.parse.quote(query)
+    app = BROWSERS.get((browser or "").lower())
+    if app and _open(["-a", app, url]):
+        return f"Searching {app} for {query}."
+    _open([url])
+    return f"Searching Google for {query}."
+
+
 def try_action(q):
     """
     Executes instant deterministic actions. Returns response string if handled,
     or None to pass to the AI brain.
     """
-    q_clean = q.lower().strip(" .,!?")
+    q_clean = normalize(q)
+    if not q_clean:
+        return None
 
     # 1. Stock Market Queries & Buy/Sell Analysis
     if any(k in q_clean for k in ("stock", "market", "nifty", "sensex", "crypto", "bitcoin", "buy or sell")):
@@ -137,24 +212,34 @@ def try_action(q):
         _open(["https://www.youtube.com/results?search_query=" + urllib.parse.quote(query)])
         return f"Playing {query} on YouTube."
 
-    # 5. Google Search
-    m = re.match(r"(?:search|google)(?: for)?\s+(.+)", q_clean)
+    # "open safari and search X" -> search in that browser
+    m = re.match(r"(?:open|launch|start)\s+(.+?)\s+and\s+(?:search|google|look up)\s+(?:for\s+|about\s+)?(.+)", q_clean)
     if m:
-        query = m.group(1).strip()
-        _open(["https://www.google.com/search?q=" + urllib.parse.quote(query)])
-        return f"Searching Google for {query}."
+        return web_search(m.group(2), _clean_app_name(m.group(1)))
 
-    # 6. App Launch
-    m = re.match(r"(?:please\s+)?(?:open|launch|start)\s+(.+)", q_clean)
+    # 5. Web Search (any browser): "search latest iphone", "search in safari for X",
+    #    "search from safari what is the latest", "google X", "look up X on chrome"
+    m = re.match(r"(?:search|google|look up|lookup)\s+(?:(?:on|in|from|using|with)\s+(safari|google chrome|chrome|firefox|edge|brave|arc|google|the browser|browser)\s+)?(?:for|about)?\s*(.+)", q_clean)
     if m:
-        name = m.group(1).strip()
-        if name in SITES:
-            _open([SITES[name]])
-            return f"Opening {name}."
-        app = find_app(name)
-        if app and _open(["-a", app]):
-            return f"Opening {app}."
-        return f"I couldn't find an application named {name}."
+        browser, query = m.group(1), m.group(2).strip()
+        m2 = re.search(r"\s+(?:on|in|from|using|with)\s+(safari|google chrome|chrome|firefox|edge|brave|arc|google|the browser|browser)$", query)
+        if m2:
+            browser, query = m2.group(1), query[:m2.start()].strip()
+        if query:
+            return web_search(query, browser)
+
+    # 6. App Launch: "open safari", "can you open the spotify app please", "launch vs code"
+    m = re.match(r"(?:open|launch|start|run|fire up|bring up)\s+(?:up\s+)?(.+)", q_clean)
+    if m:
+        target = m.group(1)
+        # "open safari and search X" -> search in that browser
+        ms = re.match(r"(.+?)\s+and\s+(?:search|google|look up)\s+(?:for\s+)?(.+)", target)
+        if ms:
+            return web_search(ms.group(2), _clean_app_name(ms.group(1)))
+        reply = open_app(target)
+        if reply:
+            return reply
+        return f"I couldn't find an application named {_clean_app_name(target)}."
 
     # 7. Volume Controls
     if "volume up" in q_clean or "louder" in q_clean:

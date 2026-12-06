@@ -1,3 +1,7 @@
 #!/bin/bash
+# Jarvis.app launcher: runs the setup/start script inside Terminal.
+# Runs it via bash (not "open run.command") so macOS doesn't block it as a separate unverified file.
 DIR="$(cd "$(dirname "$0")/../Resources" && pwd)"
-open -a Terminal "$DIR/run.command"
+osascript \
+  -e 'tell application "Terminal" to activate' \
+  -e "tell application \"Terminal\" to do script \"bash \" & quoted form of \"$DIR/run.command\""

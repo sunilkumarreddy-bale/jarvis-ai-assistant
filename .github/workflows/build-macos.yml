@@ -14,10 +14,24 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check Python sources compile
-        run: python3 -m py_compile jarvis_*.py
-      - name: Build DMG
-        run: bash build_dmg.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PortAudio (microphone support)
+        run: brew install portaudio
+      - name: Build Jarvis.app and DMG
+        run: bash build_app.sh
+      - name: Smoke test the built app
+        run: |
+          ./dist/Jarvis.app/Contents/MacOS/Jarvis --no-window > url.txt 2> err.txt &
+          sleep 15
+          URL=$(head -1 url.txt)
+          echo "App served HUD at $URL"
+          curl -sf "$URL" | grep -q jcmd
+          curl -sf -X POST "${URL}api/cmd" -d '{"text":"what time is it"}'
+          sleep 3
+          curl -sf "${URL}api/state" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['chat']); assert any(c['k']=='jarvis' for c in d['chat'])"
+          kill %1 || true
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
